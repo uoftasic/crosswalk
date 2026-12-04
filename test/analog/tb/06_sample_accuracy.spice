@@ -1,0 +1,39 @@
+* STEP 5: sampling accuracy incl. the pad path (the verification.md "Sample/hold" row)
+* DUT: shcdac. Pad path: 500 ohm + 5 pF between the source and the Vin pin (Tiny Tapeout limit).
+* After the hold, Dtrial = 1000 0000, so ideally Vtop = Vcm + 0.9 - Vin = 1.8 - Vin.
+* Each run starts with Vin stepping from the opposite rail at t = 0 (worst-case acquisition).
+* PASS (spec 6b): err spread over Vin (signal-dependent) <= 0.5 mV; mean err (offset) <= 1 mV;
+*                 acquisition settles inside P0 (the 0.05 V and 1.75 V runs pass too).
+.param VIN=0.6 VSTART=1.8
+Vdd  vdd  0 {VDD}
+Vref vref 0 {VDD}
+Vcm  vcm  0 {VCM}
+Vsrc vs 0 PWL(0 {VSTART} 1n {VIN})
+Rpad vs vin 500
+Cpad vin 0 5p
+Vsh  clk_sh 0 PULSE(0 {VDD} 0 100p 100p 250n 1)
+Vd7 d7 0 PWL(0 {VDD})
+Vd6 d6 0 0
+Vd5 d5 0 0
+Vd4 d4 0 0
+Vd3 d3 0 0
+Vd2 d2 0 0
+Vd1 d1 0 0
+Vd0 d0 0 0
+* XDUT vtop vin vcm clk_sh d7 d6 d5 d4 d3 d2 d1 d0 vref vdd 0 shcdac
+.control
+foreach v 0.05 0.3 0.6 0.9 1.2 1.5 1.75
+  alterparam VIN = $v
+  if $v > 0.9
+    alterparam VSTART = 0
+  else
+    alterparam VSTART = 1.8
+  end
+  reset
+  tran 20p 380n
+  meas tran vt FIND v(vtop) AT=370n
+  let err = vt - (1.8 - $v)
+  echo Vin = $v
+  print err
+end
+.endc

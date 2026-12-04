@@ -1,0 +1,26 @@
+* STEP 4: S/H + CDAC static linearity: all 256 codes  (the verification.md "CDAC" row)
+* DUT pins:  shcdac  vtop vin vcm clk_sh d7 d6 d5 d4 d3 d2 d1 d0 vref vdd vss
+* Trick: sample Vin = Vcm = 0.9 V, so afterwards Vtop = Vcm + (Vtrial - Vin) = Vtrial exactly.
+* Code n is held from 400n + n*200n to 400n + (n+1)*200n (a binary counter made of PULSE sources).
+* Post-process:  python3 ../tools/dnl_inl.py cdac_sweep.txt --t0 400e-9 --tstep 200e-9
+* PASS: |DNL| and |INL| < 0.5 LSB, no missing codes, every level settles well inside the step.
+*       Then repeat with Monte Carlo mismatch (sigma_unit <= 0.9 %) for the DNL/INL spread.
+Vdd  vdd  0 {VDD}
+Vref vref 0 {VDD}
+Vcm  vcm  0 {VCM}
+Vin  vin  0 {VCM}
+Vsh  clk_sh 0 PULSE(0 {VDD} 0 100p 100p 250n 1)
+Vd0 d0 0 PULSE(0 {VDD} 600n   100p 100p 199.9n  400n)
+Vd1 d1 0 PULSE(0 {VDD} 800n   100p 100p 399.9n  800n)
+Vd2 d2 0 PULSE(0 {VDD} 1200n  100p 100p 799.9n  1600n)
+Vd3 d3 0 PULSE(0 {VDD} 2000n  100p 100p 1599.9n 3200n)
+Vd4 d4 0 PULSE(0 {VDD} 3600n  100p 100p 3199.9n 6400n)
+Vd5 d5 0 PULSE(0 {VDD} 6800n  100p 100p 6399.9n 12800n)
+Vd6 d6 0 PULSE(0 {VDD} 13200n 100p 100p 12799.9n 25600n)
+Vd7 d7 0 PULSE(0 {VDD} 26000n 100p 100p 25599.9n 51200n)
+* XDUT vtop vin vcm clk_sh d7 d6 d5 d4 d3 d2 d1 d0 vref vdd 0 shcdac
+.control
+tran 200p 51.6u
+wrdata cdac_sweep.txt v(vtop)
+plot v(vtop)
+.endc

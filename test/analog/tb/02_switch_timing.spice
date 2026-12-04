@@ -1,0 +1,22 @@
+* STEP 2: switch-drive logic (cdac_timing cell): break-before-make order on both clk_sh edges
+* DUT pins:  cdac_timing  clk_sh sh_d1 sh_d1_n en en_n clk_sh_n vdd vss
+* Required order (interfaces.md: "S_top must open before S_in"):
+*   clk_sh falls : S_top off (clk_sh)  ->  S_in off (sh_d1)  ->  S_vdd/S_gnd enabled (en)
+*   clk_sh rises : S_vdd/S_gnd disabled (en falls)  ->  S_in on (sh_d1 rises)
+* PASS: d_hold1, d_hold2, d_samp all > 200 ps at every corner. No glitches on en.
+Vdd vdd 0 {VDD}
+Vsh clk_sh 0 PULSE(0 {VDD} 20n 100p 100p 250n 2.5u)
+* XDUT clk_sh sh_d1 sh_d1_n en en_n clk_sh_n vdd 0 cdac_timing
+.control
+tran 5p 600n
+meas tran t_top_off WHEN v(clk_sh)=0.9 FALL=1
+meas tran t_in_off  WHEN v(sh_d1)=0.9  FALL=1
+meas tran t_en_on   WHEN v(en)=0.9     RISE=1
+meas tran t_en_off  WHEN v(en)=0.9     FALL=1
+meas tran t_in_on   WHEN v(sh_d1)=0.9  RISE=1
+let d_hold1 = t_in_off - t_top_off
+let d_hold2 = t_en_on - t_in_off
+let d_samp  = t_in_on - t_en_off
+print d_hold1 d_hold2 d_samp
+plot v(clk_sh) v(sh_d1)+2 v(en)+4
+.endc

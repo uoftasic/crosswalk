@@ -1,0 +1,28 @@
+* STEP 3: one bit slice (switch logic + S_in/S_vdd/S_gnd + its capacitor), three states
+* DUT pins:  cdac_slice  bp dtrial vin sh_d1 sh_d1_n en en_n vref vdd vss
+* Load: the slice's own capacitor (128 Cu for b7) to an ideal 0.9 V node (stands in for the top plate).
+* PASS: bp = Vin during P0, = VDD when dtrial = 1, = 0 when dtrial = 0, settles to 0.5 mV within 115 ns,
+*       and never two switches on at once (watch I(Vref), I(Vin) for shoot-through spikes).
+Vdd  vdd  0 {VDD}
+Vref vref 0 {VDD}
+Vin  vin  0 0.6
+Vsh  clk_sh 0 PULSE(0 {VDD} 0 100p 100p 250n 2.5u)
+Vdt  dtrial 0 PULSE(0 {VDD} 500n 100p 100p 250n 500n)
+* reuse the cdac_timing cell from step 2 to make sh_d1 / en
+* XT  clk_sh sh_d1 sh_d1_n en en_n clk_sh_n vdd 0 cdac_timing
+* XS  bp dtrial vin sh_d1 sh_d1_n en en_n vref vdd 0 cdac_slice
+Cbit bp top 1.28p
+Vtop top 0 0.9
+.control
+tran 10p 1.5u
+meas tran v_samp FIND v(bp) AT=240n
+meas tran v_low  FIND v(bp) AT=490n
+meas tran v_high FIND v(bp) AT=740n
+print v_samp v_low v_high
+let lv = 1.8 - 0.5m
+meas tran t_settle WHEN v(bp)=$&lv RISE=1 FROM=500n
+let settle = t_settle - 500n
+print settle
+plot v(bp) v(clk_sh)+2 v(dtrial)+4
+plot i(vref) i(vin)
+.endc

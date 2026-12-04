@@ -1,0 +1,25 @@
+* STEP 7a: full comparator: function + decision delay vs overdrive
+* DUT pins:  comparator  inp inn clk comp_bit ibias vdd vss    (preamp + StrongARM + SR latch + buffer)
+* inp is pushed alternately above / below inn, so comp_bit should toggle every cycle.
+* clk = clk_sar: rises at mid-period (evaluate), low half = StrongARM precharge.
+* PASS: correct toggling down to 0.1 mV overdrive; delay (clk rise -> comp_bit 50 %) <= 100 ns (spec),
+*       expect a few ns; SR latch holds comp_bit steady through the low half.
+.param VOD=1m
+Vdd vdd 0 {VDD}
+Ib  vdd ibias 20u
+Vclk clk 0 PULSE(0 {VDD} 125n 100p 100p 124.9n 250n)
+Vinn inn 0 {VCM}
+Vinp inp 0 PULSE({VCM-VOD} {VCM+VOD} 50n 100p 100p 249.9n 500n)
+* XDUT inp inn clk comp_bit ibias vdd 0 comparator
+Cl comp_bit 0 20f
+.control
+foreach od 100m 10m 1m 0.1m
+  alterparam VOD = $od
+  reset
+  tran 20p 1.6u
+  meas tran tdel TRIG v(clk) VAL=0.9 RISE=3 TARG v(comp_bit) VAL=0.9 CROSS=3
+  echo overdrive = $od
+  print tdel
+end
+plot v(comp_bit) v(clk)+2
+.endc

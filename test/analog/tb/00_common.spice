@@ -1,0 +1,7 @@
+* ---- common header: paste into an xschem "code" block (or rely on xschem's sky130 corner.sym) ----
+* Set PDK_ROOT for your install (volare / ciel / IIC-OSIC-TOOLS).
+.lib /foss/pdks/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.param VDD=1.8 VCM=0.9
+.temp 27
+.option scale=1.0
+* Corners later: change "tt" to ss / ff / sf / fs, VDD to 1.7 / 1.9, .temp to -40 / 125.

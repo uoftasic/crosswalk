@@ -1,0 +1,19 @@
+* STEP 1a: switch on-resistance vs signal level  (S_in TG, S_top TG, S_vdd PMOS, S_gnd NMOS)
+* DUT symbol pins:  tg  a b g gb vdd vss      (g = VDD, gb = 0 -> switch on)
+* Method: hold b 1 mV above a, sweep a 0 -> VDD, Ron = 1 mV / I.
+* PASS (proposed):  S_in b7  Ron_max <= 3.9 kohm   (tau_track = Ron * 1.28 pF, + 500 ohm pad * 2.56 pF)
+*                   S_top    Ron(0.9 V) <= 1 kohm
+*                   S_vdd / S_gnd b7: Ron <= 12 kohm  (CDAC tau <= 16 ns with C_eff = 640 fF, 2x margin)
+Vdd  vdd 0 {VDD}
+Vg   g   0 {VDD}
+Vgb  gb  0 0
+Va   a   0 0
+Ec   c   0 a 0 1
+Vd   b   c 1m
+* XDUT a b g gb vdd 0 tg      <- placed by xschem as the DUT symbol
+.control
+dc Va 0 1.8 0.01
+let ron = 1m/abs(i(vd))
+print vecmax(ron)
+plot ron vs v(a) ylabel 'Ron (ohm)' xlabel 'signal level (V)'
+.endc

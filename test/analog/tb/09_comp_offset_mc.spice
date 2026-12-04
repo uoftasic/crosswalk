@@ -1,0 +1,24 @@
+* STEP 7b: comparator offset, nominal and Monte Carlo (spec: 3 sigma <= 3.5 mV -> sigma <= 1.17 mV)
+* inn ramps slowly through inp; the first wrong-way flip gives Vos. 10 mV over 20 us = 0.125 mV per clock.
+* Monte Carlo: use the PDK's mismatch-enabled models (sky130.lib.spice has *_mm sections, e.g. "tt_mm";
+* check your PDK version for the exact section and switch names) and loop. 200 runs gives sigma to about +/-10 %.
+Vdd vdd 0 {VDD}
+Ib  vdd ibias 20u
+Vclk clk 0 PULSE(0 {VDD} 125n 100p 100p 124.9n 250n)
+Vinp inp 0 {VCM}
+Vinn inn 0 PWL(0 {VCM-5m} 20u {VCM+5m})
+* XDUT inp inn clk comp_bit ibias vdd 0 comparator
+.control
+let runs = 200
+let vos = unitvec(runs)
+let k = 0
+while k < runs
+  reset
+  tran 1n 20u
+  meas tran tflip WHEN v(comp_bit)=0.9 FALL=1
+  let vos[k] = -5m + (tflip/20u)*10m
+  let k = k + 1
+end
+print mean(vos)
+print stddev(vos)   ; older ngspice without stddev(): print sqrt(mean((vos-mean(vos))^2))
+.endc

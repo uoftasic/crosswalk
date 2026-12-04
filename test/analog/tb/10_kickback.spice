@@ -1,0 +1,26 @@
+* STEP 7c: kickback from the comparator onto the floating CDAC top plate (spec 6b: <= 0.5 mV)
+* The comparator's Vtop-side input sees a floating 2.56 pF node (charged to 0.9 V, then released),
+* exactly like the real top plate during conversion.
+* PASS: |v(top) - 0.9| at the end of each evaluate and reset phase <= 0.5 mV (residual, not the peak).
+Vdd vdd 0 {VDD}
+Ib  vdd ibias 20u
+Vclk clk 0 PULSE(0 {VDD} 125n 100p 100p 124.9n 250n)
+Vcm vcm 0 {VCM}
+Vp  pre 0 {VCM}
+Spre pre top swc 0 SWM
+Vswc swc 0 PWL(0 1 50n 1 50.1n 0)
+.model SWM SW(Ron=100 Roff=1T Vt=0.5 Vh=0)
+Ctop top 0 2.56p
+* comparator: + = Vtop, - = Vcm (interfaces.md polarity: comp_bit = 1 when Vtop > Vcm)
+* XDUT top vcm clk comp_bit ibias vdd 0 comparator
+.control
+tran 10p 1.1u
+meas tran r1 FIND v(top) AT=245n
+meas tran r2 FIND v(top) AT=495n
+meas tran r3 FIND v(top) AT=995n
+let k1 = r1-0.9
+let k2 = r2-0.9
+let k3 = r3-0.9
+print k1 k2 k3
+plot v(top)
+.endc

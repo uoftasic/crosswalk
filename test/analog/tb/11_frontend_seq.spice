@@ -1,0 +1,22 @@
+* STEP 8: integration: S/H + CDAC + comparator, driven by an ideal SAR (open loop)
+* Generate the Dtrial PWL + expected comp_bit for any Vin:
+*     python3 ../tools/gen_trial_pwl.py 0.5379   > stim_0p5379.spice
+* PASS: every cb_pk matches the expected value (printed by the script) for a set of Vin values:
+*       near 0, near VDD, mid-code values, and values 0.2 LSB from a code edge (hardest decisions).
+* Next: swap the ideal SAR for the digital team's sar.v (ngspice d_cosim / Verilator) for closed loop.
+Vdd  vdd  0 {VDD}
+Vref vref 0 {VDD}
+Vcm  vcm  0 {VCM}
+Ib   vdd ibias 20u
+Vsrc vs 0 0.5379
+Rpad vs vin 500
+Cpad vin 0 5p
+Vsh  clk_sh 0 PULSE(0 {VDD} 0 100p 100p 250n 2.5u)
+Vclk clk 0 PULSE(0 {VDD} 125n 100p 100p 124.9n 250n)
+.include stim_0p5379.spice
+* XFE  vtop vin vcm clk_sh d7 d6 d5 d4 d3 d2 d1 d0 vref vdd 0 shcdac
+* XCMP vtop vcm clk comp_bit ibias vdd 0 comparator
+.control
+tran 20p 2.5u
+plot v(vtop) v(comp_bit)/2+1
+.endc
