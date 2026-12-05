@@ -1,4 +1,4 @@
-# CrossWalk ADC spec sheet (draft v0.1, for lead approval)
+# CrossWalk ADC spec sheet (draft v0.2, for lead approval)
 
 An 8-bit SAR ADC in SKY130A, taken from spec to Tiny Tapeout. This sheet fixes the numbers every block is designed and checked against. Values marked *proposed* are starting points. Change them after the block research comes in, then freeze the sheet.
 
@@ -10,10 +10,11 @@ Related pages: `interfaces.md` (signals and timing) and `verification.md` (the c
 |---|---|
 | Resolution | 8 bits, unsigned binary (0 to 255) |
 | Supply | 1.8 V (1.7 to 1.9 V). Vref = VDD. |
+| Common mode | Vcm = Vref / 2 = 0.9 V |
 | Input | Single-ended, 0 to Vref |
 | LSB | 1.8 V / 256 = 7.03 mV |
 | Half an LSB | 3.52 mV |
-| Clock | 4 MHz (250 ns), 50% duty |
+| Clock | 4 MHz (250 ns), 100 ns high, 150 ns low |
 | Conversion frame | 10 cycles (P0 sample, P1 to P8 decisions, P9 output) = 2.5 us per sample |
 | Sample rate | 400 kS/s (Nyquist 200 kHz) |
 | Temperature | -40 to 125 C |
@@ -48,16 +49,21 @@ Ideal 8-bit SNR is 6.02 x 8 + 1.76 = 49.9 dB. ENOB 7.0 means SNDR = 6.02 x 7 + 1
 
 ## 4. Interfaces and decisions
 
-Signals are in `interfaces.md`. Decisions made Nov 1: single-ended `Vin`, unsigned output, comparator shares `clk_sar`, synchronous clocking.
+Signals, clock edges, frame and switch logic are in `interfaces.md`.
 
-## 5. Timing budget (proposed, agree with both teams by Nov 20)
+- Nov 1: single-ended `Vin`, unsigned output, comparator shares `clk_sar`, synchronous clocking.
+- Dec 5: S/H and CDAC combined. `clk_sar` 100 ns high, 150 ns low. Comparator fires on the rising edge, SAR logic updates on the falling edge. Reset is active-low `rst_n`, asserted for all of P0. Comparator output is latched.
+
+## 5. Timing budget (proposed, agree with both teams)
 
 | Phase | Budget |
 |---|---|
-| P0: S/H acquisition | 250 ns, so total settling time constant (R x C) of at most 30 ns |
-| Per bit (250 ns) | Comparator decision at most 100 ns. SAR flip-flop and CDAC switch at most 25 ns. CDAC settling at most 125 ns. |
+| P0, first 100 ns: S/H acquisition (`clk_sh` high) | Total settling time constant (R x C) of at most 12 ns |
+| P0, last 150 ns: apply reset code | Switching at most 25 ns. CDAC settling at most 125 ns. |
+| Per bit, `clk_sar` high (100 ns) | Comparator decision, output latch and SAR setup time, at most 100 ns in total |
+| Per bit, `clk_sar` low (150 ns) | SAR flip-flop and CDAC switch (including non-overlap gap) at most 25 ns. CDAC settling at most 125 ns. |
 
-Settling time constants are derived in section 6c. The exact sequencing inside one clock cycle needs to be confirmed with the digital team.
+Settling time constants are derived in section 6c.
 
 ## 6. Error budget
 
@@ -99,10 +105,10 @@ Signal-independent offset errors (comparator offset, charge-injection offset) go
 
 | Requirement | Derivation | Value |
 |---|---|---|
-| S/H settling | Full-scale 1.8 V step settles to 0.5 mV: ratio 2.8e-4, so 8.2 time constants in 250 ns | R x C at most 30 ns, including the pad path of up to 500 ohm |
+| S/H settling | Full-scale 1.8 V step settles to 0.5 mV: ratio 2.8e-4, so 8.2 time constants in 100 ns | R x C at most 12 ns, including the pad path of up to 500 ohm |
 | CDAC settling | Largest step is 0.9 V settling to 0.5 mV: ratio 5.6e-4, so 7.5 time constants in 125 ns | R x C at most 16 ns |
 | CDAC unit-capacitor matching | DNL sigma is about sqrt(255) x sigma_unit LSB. For DNL sigma of 0.15 LSB (so 3 sigma is under 0.5 LSB): | sigma_unit (relative) at most 0.9% |
-| Comparator decision | Half a clock period | At most 100 ns (proposed) |
+| Comparator decision | Must finish, latch and meet setup within the `clk_sar` high time | Under 100 ns |
 
 These are derived by hand. Confirm them in simulation.
 
@@ -112,12 +118,11 @@ All blocks: 1.8 V supply, 1.8 V devices only (SKY130A `nfet_01v8` and `pfet_01v8
 
 | Block | Key requirements | Current budget (proposed) |
 |---|---|---|
-| **Sample/hold** | Settles in P0 (R x C at most 30 ns). Charge injection at most 1.0 mV. Includes the pad path in simulation. | Passive |
-| **CDAC** | Unit-capacitor matching at most 0.9% (sigma). Settles in at most 16 ns time constant. DNL and INL under 1/2 LSB. Fits the tile (256 x unit cap). | Switching only |
-| **Comparator** | Offset (3 sigma) at most 3.5 mV. Noise at most 2.0 mV rms. Decides in at most 100 ns. Low kickback. | Low tens of uA |
-| **SAR logic** | Resets to `1000 0000`. One decision per cycle. Meets timing in every corner. | Digital total under 10 uA |
-| **Clocks** | 10-cycle frame. `clk_sh` only in P0, `clk_door` only in P9, `clk_sar` 50% duty. No glitches. | (included above) |
-| **Output register** | Captures on `clk_door`, holds until the next one. | (included above) |
+| **S/H + CDAC** | Sampling settles in 100 ns (R x C at most 12 ns, including the pad path). Charge injection at most 1.0 mV. Unit-capacitor matching at most 0.9% (sigma). CDAC settling time constant at most 16 ns. DNL and INL under 1/2 LSB. Non-overlapping switches. Fits the tile (256 x unit cap). | Passive and switching only |
+| **Comparator** | Fires on `clk_sar` rising edge. Output latched through the falling edge. Offset (3 sigma) at most 3.5 mV. Noise at most 2.0 mV rms. Decides in under 100 ns. Low kickback. | Low tens of uA |
+| **SAR logic** | `rst_n` low sets `1000 0000`. Updates on `clk_sar` falling edge. One decision per cycle. Meets timing in every corner. | Digital total under 10 uA |
+| **Clocks** | 10-cycle frame. `clk_sar` 100 ns high, 150 ns low. `clk_sh` high for the first 100 ns of P0 only. `rst_n` low in P0 only. `clk_door` high in P9 only. No glitches. | (included above) |
+| **Output register** | Captures on `clk_door` rising edge, holds until the next one. | (included above) |
 
 Area budget per block is TBD, until the tile size (1x2 or 2x2) is chosen. The CDAC decides it.
 
@@ -127,5 +132,7 @@ Area budget per block is TBD, until the tile size (1x2 or 2x2) is chosen. The CD
 - [ ] SKY130 details: device names, minimum W and L, corner names, MIM vs MOM capacitors and their density
 - [ ] Tile dimensions, from the template files
 - [ ] ENOB, SFDR and power targets, after block research
-- [ ] Timing split inside one clock cycle (section 5)
+- [ ] How the 100 ns / 150 ns `clk_sar` is generated (shaped `clk_in`, or a faster input clock divided down)
+- [ ] S/H settling in 100 ns, in simulation
+- [ ] Source of `Vcm`
 - [ ] 10% post-layout margin
