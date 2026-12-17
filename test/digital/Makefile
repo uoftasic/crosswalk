@@ -7,7 +7,7 @@ FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../../src/digital
 
-PROJECT_SOURCES = project.v sar_clocks.v
+PROJECT_SOURCES = project.v sar_clocks.v sar.v
  
 ifneq ($(GATES),yes)
 
