@@ -4,7 +4,7 @@ module sar_clocks (
     output reg  clk_sar,    // 100 ns high, 150 ns low in every 250 ns slot
     output reg  clk_sh,     // Sample/Hold control (high in P0)
     output reg  clk_cdac,
-    output reg  rst_n       // Active-high frame reset to SAR logic (high in P0)
+    output reg  rst_n       // Active-low frame reset to SAR logic (high in P0)
 );
 
 reg [3:0] counter;  // 0 to 9: clock cycles within a slot
@@ -16,14 +16,14 @@ always @(posedge clk_in) begin
         slot    <= 0;
         clk_sar <= 0;
         clk_sh  <= 0;
-	clk_cdac <= 0;
+		clk_cdac <= 0;
         rst_n   <= 1;
     end
     else begin
         clk_sar <= (counter < 4);
         clk_sh  <= ((slot == 0) && (counter < 4));
-	clk_cdac <= (counter < 5);
-        rst_n   <= (slot != 0);
+		clk_cdac <= (counter < 5);
+		rst_n   <= ((slot != 0) || (counter < 4));
 
         if (counter == 9) begin
             counter <= 0;
