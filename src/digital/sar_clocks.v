@@ -17,7 +17,7 @@ always @(posedge clk_in) begin
         clk_sar <= 0;
         clk_sh  <= 0;
 		clk_cdac <= 0;
-        rst_n   <= 1;
+        rst_n   <= 0;
     end
     else begin
         clk_sar <= (counter < 4);
